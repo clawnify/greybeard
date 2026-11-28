@@ -28,6 +28,8 @@
     "scripts/",
     "skills/",
     "hooks/",
+    ".antigravity-plugin/plugin.json",
+    "rules/AGENTS.md",
     "CLAUDE.md",
     "AGENTS.md",
     "GEMINI.md",

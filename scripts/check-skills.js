@@ -18,6 +18,18 @@ try {
     'pack', '--dry-run', '--json', '--ignore-scripts', '--cache', temp,
   ], { cwd: root, encoding: 'utf8' }));
   const files = new Set(pkg.files.map(file => file.path));
+  // Antigravity can discover a rule even if the file it includes is missing.
+  const manifest = '.antigravity-plugin/plugin.json';
+  const rule = 'rules/AGENTS.md';
+  const plugin = JSON.parse(fs.readFileSync(path.join(root, manifest), 'utf8'));
+  assert.equal(plugin.name, 'greybeard');
+  assert.equal(plugin.version, pkg.version, 'Keep the Antigravity manifest and package versions in sync');
+  for (const file of [manifest, plugin.logo, rule, 'CLAUDE.md']) {
+    assert.ok(files.has(file), `Antigravity plugin missing ${file}`);
+  }
+  assert.match(fs.readFileSync(path.join(root, rule), 'utf8').trim(), /^@\[[^\]]+\]\(\.\.\/CLAUDE\.md\)$/);
+  assert.ok(fs.statSync(path.join(root, 'CLAUDE.md')).size <= 24_000, 'Antigravity truncates rules above 24,000 bytes after expanding includes');
+
   const entries = skills.map(name => `skills/${name}/SKILL.md`);
   assert.deepEqual([...files].filter(file => /^skills\/[^/]+\/SKILL\.md$/.test(file)).sort(), entries);
   assert.equal([...files].some(file => file.startsWith('commands/')), false, 'Duplicate command entrypoints in package');

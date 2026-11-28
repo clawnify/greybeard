@@ -236,7 +236,7 @@ Reach for a bare `/wrap` at the point you'd otherwise close the tab. It ends on 
 
 ## Install
 
-**One command — every agent on your machine:**
+**Install for detected agents**
 
 ```bash
 npx @clawnify/greybeard
@@ -252,9 +252,22 @@ npx @clawnify/greybeard --dry-run     # preview without writing
 npx @clawnify/greybeard --uninstall   # remove what it added
 ```
 
-Supported: **Claude Code, OpenCode, Cursor, Windsurf, Cline, GitHub Copilot, Codex, Gemini CLI, OpenClaw** — and any agent that reads `CLAUDE.md` / `AGENTS.md`.
+The npx installer supports **Claude Code, OpenCode, Cursor, Windsurf, Cline, GitHub Copilot, Codex, Gemini CLI, and OpenClaw**. Other agents can read the guidelines from `CLAUDE.md` or `AGENTS.md`. Google Antigravity also has a native plugin.
 
 **The standalone installer and the plugin provide different things.** `npx @clawnify/greybeard --only codex` appends the guidelines to this project's `AGENTS.md`; it does **not** install Codex skills or a Codex plugin. Install the plugin separately to get the seven workflows. The installer manages the Claude Code plugin through `claude plugin`, and copies skills for OpenClaw; the other rule-file integrations supply guidelines.
+
+**Google Antigravity**
+
+Install or update the plugin from GitHub with the Antigravity CLI. It provides the seven skills and an always-on rule for all projects.
+
+```bash
+agy plugin install https://github.com/clawnify/greybeard
+agy plugin list --json
+```
+
+The `greybeard` entry should show source `antigravity`, seven skills, and `AGENTS.md` under `rules`. In a fresh Antigravity chat, try `/pressure-test` followed by a decision you want to evaluate. Reinstalling replaces an earlier Claude-format import. To try a checkout before release, run `agy plugin install .` from the Greybeard repository.
+
+Antigravity combines plugin and project rules. If your team already shares the Greybeard guidelines in `AGENTS.md` or `GEMINI.md` and only needs the skills in that project, use the [project-local skills installation](skills/README.md#install).
 
 **Codex plugin marketplace** (all seven skills):
 
@@ -311,7 +324,7 @@ The migration keeps the existing Claude Code names and optional arguments. Updat
 
 > The per-agent rule files are generated from `CLAUDE.md` (the single source) by `scripts/build-rules.js`. Contributors: edit `CLAUDE.md`, run `npm run build`, commit. CI (`npm run check-sync`) fails if a copy drifts.
 
-> **Releasing** (maintainers): bump `version` in `package.json`, then cut a GitHub Release tagged `v<version>` (`gh release create v0.2.0 --generate-notes`). The [`Publish to npm`](.github/workflows/publish.yml) workflow publishes `@clawnify/greybeard` on release (with npm provenance), using the `NPM_TOKEN` repo secret.
+> **Releasing** (maintainers): bump `version` in both `package.json` and `.antigravity-plugin/plugin.json`, then cut a GitHub Release tagged `v<version>` (`gh release create v0.2.0 --generate-notes`). The [`Publish to npm`](.github/workflows/publish.yml) workflow publishes `@clawnify/greybeard` on release (with npm provenance), using the `NPM_TOKEN` repo secret.
 
 ## Key Insight
 

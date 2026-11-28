@@ -47,11 +47,11 @@ The library is only as valuable as the resolver is clean:
 
 ## Install
 
-Use the plugin manager for [Claude Code or Codex](../README.md#install). Both discover all seven skills from this directory. Claude Code also exposes `/greybeard:<name>`; Codex offers `$greybeard:<name>` through its skill selector and can match plain-language requests. Restart the client after a plugin update and verify each capability appears once in a fresh session.
+Claude Code, Codex, and Google Antigravity discover all seven skills from this directory through their [native plugin managers](../README.md#install). Claude Code also exposes `/greybeard:<name>`; Codex offers `$greybeard:<name>` through its skill selector and can match plain-language requests. Restart the client after a plugin update and verify each capability appears once in a fresh session.
 
 The standalone installer writes guidelines for Codex, manages the Claude Code plugin, and copies all seven skills for OpenClaw. Writing `AGENTS.md` alone does not install skills. See the [installation and update instructions](../README.md#install) for the distinction.
 
-For a **manual, project-local Codex installation**, run this from the Greybeard checkout, replacing the destination with your project path:
+For a **manual, project-local installation in Codex or Google Antigravity**, run this from the Greybeard checkout, replacing the destination with your project path:
 
 ```bash
 mkdir -p /path/to/project/.agents/skills
