@@ -1,0 +1,8 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "greybeard",
+  "displayName": "Greybeard",
+  "version": "0.4.0",
+  "description": "Seven coding guidelines and seven skills for engineering decisions, implementation, and review.",
+  "logo": "assets/greybeard.png"
+}
