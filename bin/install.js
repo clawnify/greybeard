@@ -253,8 +253,28 @@ function ensurePlugin(un) {
 const AGY_PLUGIN_NAME = 'greybeard';
 const AGY_PLUGIN_URL = 'https://github.com/clawnify/greybeard';
 
+function hasBinary(cmd) {
+  const dirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  const exts = process.platform === 'win32'
+    ? (process.env.PATHEXT || '.EXE;.CMD;.BAT;.COM').split(';').filter(Boolean)
+    : [''];
+  for (const dir of dirs) {
+    for (const ext of exts) {
+      const p = path.join(dir, cmd + ext);
+      try {
+        if (!fs.statSync(p).isFile()) continue;
+        if (process.platform !== 'win32') fs.accessSync(p, fs.constants.X_OK);
+        return true;
+      } catch (e) {}
+    }
+  }
+  return false;
+}
+
 function agyCli(args) {
-  const r = spawnSync('agy', args, { encoding: 'utf8', shell: process.platform === 'win32' });
+  // Never pass shell: true here — `agy plugin install` receives PKG, which on
+  // Windows often contains spaces or shell metacharacters.
+  const r = spawnSync('agy', args, { encoding: 'utf8' });
   if (r.error) return { missing: r.error.code === 'ENOENT' };
   return { ok: r.status === 0, out: `${r.stdout || ''}${r.stderr || ''}`.trim() };
 }
@@ -271,6 +291,20 @@ function agyPluginState(probe) {
 }
 
 function ensureAntigravityPlugin(un) {
+  // `agy` creates ~/.gemini/config even on read-only subcommands like `list` or
+  // `help`, so avoid invoking it when no plugins dir exists yet on dry-run or
+  // uninstall.
+  if (!fs.existsSync(expand('~/.gemini/config/plugins'))) {
+    if (un) return;
+    if (DRY) {
+      if (!hasBinary('agy')) {
+        warnings.push(`agy CLI not on PATH — run \`agy plugin install ${AGY_PLUGIN_URL}\` to install the Antigravity plugin.`);
+        return;
+      }
+      actions.push('would install the Antigravity greybeard plugin');
+      return;
+    }
+  }
   const probe = agyCli(['plugin', 'list', '--json']);
   if (probe.missing) {
     warnings.push(un
@@ -289,9 +323,9 @@ function ensureAntigravityPlugin(un) {
     return;
   }
   const pkgVersion = JSON.parse(fs.readFileSync(path.join(PKG, '.antigravity-plugin', 'plugin.json'), 'utf8')).version;
-  const sameNative = before && before.source === 'antigravity' && before.version === pkgVersion;
+  if (before && before.source === 'antigravity' && before.version === pkgVersion) return;
   if (DRY) {
-    if (!sameNative) actions.push(`would ${before ? 'update' : 'install'} the Antigravity greybeard plugin`);
+    actions.push(`would ${before ? 'update' : 'install'} the Antigravity greybeard plugin`);
     return;
   }
   const r = agyCli(['plugin', 'install', PKG]);
