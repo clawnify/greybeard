@@ -242,7 +242,7 @@ Reach for a bare `/wrap` at the point you'd otherwise close the tab. It ends on 
 npx @clawnify/greybeard
 ```
 
-It detects the AI coding agents you actually use and installs the right files for each, at two tiers: what's **installed on your system** (Claude Code, OpenCode, OpenClaw) gets its global files once — the guidelines into `~/.claude/CLAUDE.md`, the greybeard plugin installed (or updated) through Claude Code's own `claude plugin` CLI, which is where its skills and commands live, all seven skills for OpenClaw, and the OpenCode guidelines plugin; what's **used in this repo** (its rule file or directory exists here — `AGENTS.md`, `GEMINI.md`, `copilot-instructions.md`, `.cursor/`, `.windsurf/`, `.clinerules/`) gets the seven guidelines in the format it reads. Having an agent installed on your machine never sprinkles rule files into repos that don't use it — adopt one there with `--all` or `--only <agent>`. Shared files are edited between markers, so re-running is a safe no-op and your own content is preserved.
+It detects the AI coding agents you actually use and installs the right files for each, at two tiers: what's **installed on your system** (Claude Code, Antigravity, OpenCode, OpenClaw) gets its global files once — the guidelines into `~/.claude/CLAUDE.md`, the greybeard plugin installed (or updated) through Claude Code's `claude plugin` CLI and Antigravity's `agy plugin` CLI (which is where their skills and commands live), all seven skills for OpenClaw, and the OpenCode guidelines plugin; what's **used in this repo** (its rule file or directory exists here — `AGENTS.md`, `GEMINI.md`, `copilot-instructions.md`, `.cursor/`, `.windsurf/`, `.clinerules/`) gets the seven guidelines in the format it reads. Having an agent installed on your machine never sprinkles rule files into repos that don't use it — adopt one there with `--all` or `--only <agent>`. Shared files are edited between markers, so re-running is a safe no-op and your own content is preserved.
 
 ```bash
 npx @clawnify/greybeard --list        # show detected agents
@@ -252,13 +252,13 @@ npx @clawnify/greybeard --dry-run     # preview without writing
 npx @clawnify/greybeard --uninstall   # remove what it added
 ```
 
-The npx installer supports **Claude Code, OpenCode, Cursor, Windsurf, Cline, GitHub Copilot, Codex, Gemini CLI, and OpenClaw**. Other agents can read the guidelines from `CLAUDE.md` or `AGENTS.md`. Google Antigravity also has a native plugin.
+The npx installer supports **Claude Code, Antigravity, OpenCode, Cursor, Windsurf, Cline, GitHub Copilot, Codex, Gemini CLI, and OpenClaw**. Other agents can read the guidelines from `CLAUDE.md` or `AGENTS.md`.
 
-**The standalone installer and the plugin provide different things.** `npx @clawnify/greybeard --only codex` appends the guidelines to this project's `AGENTS.md`; it does **not** install Codex skills or a Codex plugin. Install the plugin separately to get the seven workflows. The installer manages the Claude Code plugin through `claude plugin`, and copies skills for OpenClaw; the other rule-file integrations supply guidelines.
+**The standalone installer and the plugin provide different things.** `npx @clawnify/greybeard --only codex` appends the guidelines to this project's `AGENTS.md`; it does **not** install Codex skills or a Codex plugin. Install the plugin separately to get the seven workflows. The installer manages the Claude Code plugin through `claude plugin`, the Antigravity plugin through `agy plugin`, and copies skills for OpenClaw; the other rule-file integrations supply guidelines.
 
 **Google Antigravity**
 
-Install or update the plugin from GitHub with the Antigravity CLI. It provides the seven skills and an always-on rule for all projects.
+`npx @clawnify/greybeard` installs or updates the Antigravity plugin automatically when Antigravity is detected on your machine (or run `npx @clawnify/greybeard --only antigravity`). You can also install or update it directly from GitHub with the Antigravity CLI. It provides the seven skills and an always-on rule for all projects.
 
 ```bash
 agy plugin install https://github.com/clawnify/greybeard
@@ -302,6 +302,12 @@ curl https://raw.githubusercontent.com/clawnify/greybeard/main/CLAUDE.md >> CLAU
 
   ```bash
   npx @clawnify/greybeard@latest
+  ```
+
+- **Antigravity plugin** — re-run `npx @clawnify/greybeard@latest`, or update directly from GitHub:
+
+  ```bash
+  agy plugin install https://github.com/clawnify/greybeard
   ```
 
 - **Codex plugin** — refresh the marketplace snapshot and install the refreshed plugin, then start a fresh session:
