@@ -338,10 +338,10 @@ function ensureAntigravityPlugin(un) {
   const r = agyCli(['plugin', 'install', PKG]);
   if (!r.ok) return warnings.push(`agy plugin install failed: ${lastLine(r.out)}`);
   const afterState = agyPluginState(agyCli(['plugin', 'list', '--json']));
-  const after = afterState.ok ? afterState.plugin : null;
-  if (after && (!before || after.version !== before.version || after.source !== before.source)) {
-    actions.push(`${before ? 'updated' : 'installed'} the Antigravity greybeard plugin \u2192 ${after.version || pkgVersion} (start a fresh Antigravity chat to apply)`);
+  if (!afterState.ok || !afterState.plugin || afterState.plugin.source !== 'antigravity' || afterState.plugin.version !== pkgVersion) {
+    return warnings.push('agy plugin install succeeded, but `agy plugin list --json` did not confirm greybeard ' + pkgVersion + ' — run `agy plugin list --json` to verify.');
   }
+  actions.push(`${before ? 'updated' : 'installed'} the Antigravity greybeard plugin \u2192 ${afterState.plugin.version} (start a fresh Antigravity chat to apply)`);
 }
 
 
