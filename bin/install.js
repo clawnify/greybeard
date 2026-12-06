@@ -34,28 +34,30 @@ const HANDMERGE_MARK = '## 1. Think Before Coding';
 
 // ── Provider matrix ─────────────────────────────────────────────────────────
 // Detection is two-tier, matching where each install lands:
-//   machine-level agents (claude, opencode, openclaw) are detected by their
+//   machine-level agents (claude, antigravity, opencode, openclaw) are detected by their
 //   home dir and install global files — once per machine, agent-scoped;
 //   project-level agents are detected ONLY by repo signals (the agent's
 //   dedicated directory or its rule file already present) — having the agent
 //   installed on the machine must not sprinkle rule files into every repo.
 //   Use --all or --only <id> to adopt an agent in a repo it doesn't use yet.
 // kind:   how to install —
-//   claude   global ~/.claude: principles block + the greybeard plugin
-//   openclaw global ~/.openclaw/workspace/skills: skills only
-//   opencode global ~/.config/opencode/plugins: guidelines plugin
-//   file     project: write the dedicated rule file verbatim (overwrite)
-//   append   project: fence the principles into a shared file (idempotent)
+//   claude      global ~/.claude: principles block + the greybeard plugin
+//   antigravity global ~/.gemini/config/plugins: the native greybeard plugin
+//   openclaw    global ~/.openclaw/workspace/skills: skills only
+//   opencode    global ~/.config/opencode/plugins: guidelines plugin
+//   file        project: write the dedicated rule file verbatim (overwrite)
+//   append      project: fence the principles into a shared file (idempotent)
 const PROVIDERS = [
-  { id: 'claude',   name: 'Claude Code',    detect: ['~/.claude'],            kind: 'claude' },
-  { id: 'opencode', name: 'OpenCode',       detect: ['~/.config/opencode'],   kind: 'opencode' },
-  { id: 'openclaw', name: 'OpenClaw',       detect: ['~/.openclaw'],          kind: 'openclaw' },
-  { id: 'cursor',   name: 'Cursor',         detect: ['./.cursor'],            kind: 'file',   src: '.cursor/rules/karpathy-skills.mdc' },
-  { id: 'windsurf', name: 'Windsurf',       detect: ['./.windsurf'],          kind: 'file',   src: '.windsurf/rules/karpathy-skills.md' },
-  { id: 'cline',    name: 'Cline',          detect: ['./.clinerules'],        kind: 'file',   src: '.clinerules/karpathy-skills.md' },
-  { id: 'copilot',  name: 'GitHub Copilot', detect: ['./.github/copilot-instructions.md'], kind: 'append', dest: '.github/copilot-instructions.md' },
-  { id: 'codex',    name: 'Codex',          detect: ['./AGENTS.md'],          kind: 'append', dest: 'AGENTS.md' },
-  { id: 'gemini',   name: 'Gemini CLI',     detect: ['./GEMINI.md'],          kind: 'append', dest: 'GEMINI.md' },
+  { id: 'claude',      name: 'Claude Code',    detect: ['~/.claude'],            kind: 'claude' },
+  { id: 'antigravity', name: 'Antigravity',    detect: ['~/.gemini/antigravity-cli', '~/.gemini/antigravity', '~/.gemini/config/plugins'], detectBin: 'agy', kind: 'antigravity' },
+  { id: 'opencode',    name: 'OpenCode',       detect: ['~/.config/opencode'],   kind: 'opencode' },
+  { id: 'openclaw',    name: 'OpenClaw',       detect: ['~/.openclaw'],          kind: 'openclaw' },
+  { id: 'cursor',      name: 'Cursor',         detect: ['./.cursor'],            kind: 'file',   src: '.cursor/rules/karpathy-skills.mdc' },
+  { id: 'windsurf',    name: 'Windsurf',       detect: ['./.windsurf'],          kind: 'file',   src: '.windsurf/rules/karpathy-skills.md' },
+  { id: 'cline',       name: 'Cline',          detect: ['./.clinerules'],        kind: 'file',   src: '.clinerules/karpathy-skills.md' },
+  { id: 'copilot',     name: 'GitHub Copilot', detect: ['./.github/copilot-instructions.md'], kind: 'append', dest: '.github/copilot-instructions.md' },
+  { id: 'codex',       name: 'Codex',          detect: ['./AGENTS.md'],          kind: 'append', dest: 'AGENTS.md' },
+  { id: 'gemini',      name: 'Gemini CLI',     detect: ['./GEMINI.md'],          kind: 'append', dest: 'GEMINI.md' },
 ];
 
 // ── Args ────────────────────────────────────────────────────────────────────
@@ -242,8 +244,110 @@ function ensurePlugin(un) {
 }
 
 
+// ── The Antigravity plugin channel ──────────────────────────────────────────
+// Antigravity's native plugin ships both the full guidelines (rules/AGENTS.md)
+// and all seven skills, so installing the plugin is sufficient — no separate
+// ~/.gemini/GEMINI.md edit (which would also collide with Gemini CLI).
+// `agy plugin install <dir>` copies files atomically into ~/.gemini/config/plugins/,
+// so installing from PKG works offline and matches the exact package version.
+const AGY_PLUGIN_NAME = 'greybeard';
+const AGY_PLUGIN_URL = 'https://github.com/clawnify/greybeard';
+
+function hasBinary(cmd) {
+  const dirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  // Match spawnSync without shell: on Windows only directly executable binaries
+  // (.exe/.com) launch without a command interpreter.
+  const exts = process.platform === 'win32' ? ['.exe', '.com'] : [''];
+  for (const dir of dirs) {
+    for (const ext of exts) {
+      const p = path.join(dir, cmd + ext);
+      try {
+        if (!fs.statSync(p).isFile()) continue;
+        if (process.platform !== 'win32') fs.accessSync(p, fs.constants.X_OK);
+        return true;
+      } catch (e) {}
+    }
+  }
+  return false;
+}
+
+function agyCli(args) {
+  // Never pass shell: true here — `agy plugin install` receives PKG, which on
+  // Windows often contains spaces or shell metacharacters.
+  const r = spawnSync('agy', args, { encoding: 'utf8' });
+  if (r.error) return { missing: r.error.code === 'ENOENT' };
+  return {
+    ok: r.status === 0,
+    stdout: (r.stdout || '').trim(),
+    out: `${r.stdout || ''}${r.stderr || ''}`.trim(),
+  };
+}
+
+function agyPluginState(probe) {
+  if (!probe.ok) return { ok: false };
+  try {
+    const list = JSON.parse(probe.stdout);
+    if (!Array.isArray(list)) return { ok: false };
+    const hit = list.find((p) => p.name === AGY_PLUGIN_NAME);
+    return { ok: true, plugin: hit ? { version: hit.version || null, source: hit.source || null } : null };
+  } catch (e) {
+    return { ok: false };
+  }
+}
+
+function ensureAntigravityPlugin(un) {
+  // `agy` creates ~/.gemini/config even on read-only subcommands like `list` or
+  // `help`, so avoid invoking it when no plugins dir exists yet on dry-run or
+  // uninstall.
+  if (!fs.existsSync(expand('~/.gemini/config/plugins'))) {
+    if (un) return;
+    if (DRY) {
+      if (!hasBinary('agy')) {
+        warnings.push(`agy CLI not on PATH — run \`agy plugin install ${AGY_PLUGIN_URL}\` to install the Antigravity plugin.`);
+        return;
+      }
+      actions.push('would install the Antigravity greybeard plugin');
+      return;
+    }
+  }
+  const probe = agyCli(['plugin', 'list', '--json']);
+  if (probe.missing) {
+    warnings.push(un
+      ? `agy CLI not on PATH — run \`agy plugin uninstall ${AGY_PLUGIN_NAME}\` to remove the Antigravity plugin.`
+      : `agy CLI not on PATH — run \`agy plugin install ${AGY_PLUGIN_URL}\` to install the Antigravity plugin.`);
+    return;
+  }
+  if (!probe.ok) return warnings.push(`agy plugin list --json failed: ${lastLine(probe.out)}`);
+  const state = agyPluginState(probe);
+  if (!state.ok) return warnings.push('agy plugin list --json returned unexpected output — skipped Antigravity plugin.');
+  const before = state.plugin;
+  if (un) {
+    if (!before) return;
+    if (DRY) { actions.push('would uninstall the Antigravity greybeard plugin'); return; }
+    const r = agyCli(['plugin', 'uninstall', AGY_PLUGIN_NAME]);
+    if (!r.ok) return warnings.push(`agy plugin uninstall ${AGY_PLUGIN_NAME} failed: ${lastLine(r.out)}`);
+    actions.push('uninstalled the Antigravity greybeard plugin');
+    return;
+  }
+  const pkgVersion = JSON.parse(fs.readFileSync(path.join(PKG, '.antigravity-plugin', 'plugin.json'), 'utf8')).version;
+  if (before && before.source === 'antigravity' && before.version === pkgVersion) return;
+  if (DRY) {
+    actions.push(`would ${before ? 'update' : 'install'} the Antigravity greybeard plugin`);
+    return;
+  }
+  const r = agyCli(['plugin', 'install', PKG]);
+  if (!r.ok) return warnings.push(`agy plugin install failed: ${lastLine(r.out)}`);
+  const afterState = agyPluginState(agyCli(['plugin', 'list', '--json']));
+  if (!afterState.ok || !afterState.plugin || afterState.plugin.source !== 'antigravity' || afterState.plugin.version !== pkgVersion) {
+    return warnings.push('agy plugin install succeeded, but `agy plugin list --json` did not confirm greybeard ' + pkgVersion + ' — run `agy plugin list --json` to verify.');
+  }
+  actions.push(`${before ? 'updated' : 'installed'} the Antigravity greybeard plugin \u2192 ${afterState.plugin.version} (start a fresh Antigravity chat to apply)`);
+}
+
+
 function applyProvider(p, un) {
   if (p.kind === 'claude') return installClaude(expand('~/.claude'), un);
+  if (p.kind === 'antigravity') return ensureAntigravityPlugin(un);
   if (p.kind === 'opencode') return installOpencode(un);
   if (p.kind === 'openclaw') {
     const base = expand('~/.openclaw/workspace/skills');
@@ -261,7 +365,7 @@ function applyProvider(p, un) {
   }
 }
 
-const detected = (p) => p.detect.some((d) => fs.existsSync(expand(d)));
+const detected = (p) => p.detect.some((d) => fs.existsSync(expand(d))) || (p.detectBin ? hasBinary(p.detectBin) : false);
 
 // ── Main ────────────────────────────────────────────────────────────────────
 function main() {
@@ -272,7 +376,7 @@ function main() {
 
   if (o.list) {
     console.log(bold('Supported agents:'));
-    for (const p of PROVIDERS) console.log(`  ${p.id.padEnd(10)} ${p.name}  ${detected(p) ? green('detected') : dim('not detected')}`);
+    for (const p of PROVIDERS) console.log(`  ${p.id.padEnd(12)} ${p.name}  ${detected(p) ? green('detected') : dim('not detected')}`);
     return;
   }
 
@@ -319,7 +423,7 @@ Flags:
   --help         this message
 
 With no flags, installs per what it finds at two tiers: agents installed on the
-system (Claude Code, OpenCode, OpenClaw) get their global files once; agents
+system (Claude Code, Antigravity, OpenCode, OpenClaw) get their global files once; agents
 actually used in this repo (their rule file or directory exists here) get the
 per-repo files. Use --all / --only to adopt an agent in a repo it doesn't use
 yet. Shared files (CLAUDE.md, AGENTS.md, GEMINI.md, copilot-instructions.md)
