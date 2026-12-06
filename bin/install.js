@@ -49,7 +49,7 @@ const HANDMERGE_MARK = '## 1. Think Before Coding';
 //   append      project: fence the principles into a shared file (idempotent)
 const PROVIDERS = [
   { id: 'claude',      name: 'Claude Code',    detect: ['~/.claude'],            kind: 'claude' },
-  { id: 'antigravity', name: 'Antigravity',    detect: ['~/.gemini/antigravity-cli', '~/.gemini/antigravity', '~/.gemini/config/plugins'], kind: 'antigravity' },
+  { id: 'antigravity', name: 'Antigravity',    detect: ['~/.gemini/antigravity-cli', '~/.gemini/antigravity', '~/.gemini/config/plugins'], detectBin: 'agy', kind: 'antigravity' },
   { id: 'opencode',    name: 'OpenCode',       detect: ['~/.config/opencode'],   kind: 'opencode' },
   { id: 'openclaw',    name: 'OpenClaw',       detect: ['~/.openclaw'],          kind: 'openclaw' },
   { id: 'cursor',      name: 'Cursor',         detect: ['./.cursor'],            kind: 'file',   src: '.cursor/rules/karpathy-skills.mdc' },
@@ -255,9 +255,9 @@ const AGY_PLUGIN_URL = 'https://github.com/clawnify/greybeard';
 
 function hasBinary(cmd) {
   const dirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
-  const exts = process.platform === 'win32'
-    ? (process.env.PATHEXT || '.EXE;.CMD;.BAT;.COM').split(';').filter(Boolean)
-    : [''];
+  // Match spawnSync without shell: on Windows only directly executable binaries
+  // (.exe/.com) launch without a command interpreter.
+  const exts = process.platform === 'win32' ? ['.exe', '.com'] : [''];
   for (const dir of dirs) {
     for (const ext of exts) {
       const p = path.join(dir, cmd + ext);
@@ -276,17 +276,22 @@ function agyCli(args) {
   // Windows often contains spaces or shell metacharacters.
   const r = spawnSync('agy', args, { encoding: 'utf8' });
   if (r.error) return { missing: r.error.code === 'ENOENT' };
-  return { ok: r.status === 0, out: `${r.stdout || ''}${r.stderr || ''}`.trim() };
+  return {
+    ok: r.status === 0,
+    stdout: (r.stdout || '').trim(),
+    out: `${r.stdout || ''}${r.stderr || ''}`.trim(),
+  };
 }
 
 function agyPluginState(probe) {
-  if (!probe.ok) return null;
+  if (!probe.ok) return { ok: false };
   try {
-    const list = JSON.parse(probe.out);
-    const hit = Array.isArray(list) ? list.find((p) => p.name === AGY_PLUGIN_NAME) : null;
-    return hit ? { version: hit.version || null, source: hit.source || null } : null;
+    const list = JSON.parse(probe.stdout);
+    if (!Array.isArray(list)) return { ok: false };
+    const hit = list.find((p) => p.name === AGY_PLUGIN_NAME);
+    return { ok: true, plugin: hit ? { version: hit.version || null, source: hit.source || null } : null };
   } catch (e) {
-    return null;
+    return { ok: false };
   }
 }
 
@@ -313,7 +318,9 @@ function ensureAntigravityPlugin(un) {
     return;
   }
   if (!probe.ok) return warnings.push(`agy plugin list --json failed: ${lastLine(probe.out)}`);
-  const before = agyPluginState(probe);
+  const state = agyPluginState(probe);
+  if (!state.ok) return warnings.push('agy plugin list --json returned unexpected output — skipped Antigravity plugin.');
+  const before = state.plugin;
   if (un) {
     if (!before) return;
     if (DRY) { actions.push('would uninstall the Antigravity greybeard plugin'); return; }
@@ -330,7 +337,8 @@ function ensureAntigravityPlugin(un) {
   }
   const r = agyCli(['plugin', 'install', PKG]);
   if (!r.ok) return warnings.push(`agy plugin install failed: ${lastLine(r.out)}`);
-  const after = agyPluginState(agyCli(['plugin', 'list', '--json']));
+  const afterState = agyPluginState(agyCli(['plugin', 'list', '--json']));
+  const after = afterState.ok ? afterState.plugin : null;
   if (after && (!before || after.version !== before.version || after.source !== before.source)) {
     actions.push(`${before ? 'updated' : 'installed'} the Antigravity greybeard plugin \u2192 ${after.version || pkgVersion} (start a fresh Antigravity chat to apply)`);
   }
@@ -357,7 +365,7 @@ function applyProvider(p, un) {
   }
 }
 
-const detected = (p) => p.detect.some((d) => fs.existsSync(expand(d)));
+const detected = (p) => p.detect.some((d) => fs.existsSync(expand(d))) || (p.detectBin ? hasBinary(p.detectBin) : false);
 
 // ── Main ────────────────────────────────────────────────────────────────────
 function main() {
