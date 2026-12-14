@@ -33,17 +33,19 @@ Also check for any drawing or diagramming guidance the harness ships for that to
 
 **Use the best language the visualizer supports for the concept.** Don't downgrade to ASCII art or a fenced code block when a native visualizer is available. If the tool supports **HTML/SVG** (like Pages or Artifacts) and HTML/SVG is the clearest, most efficient way to represent the concept — a flow, before/after comparison, architecture map, state machine, or layout — use HTML/SVG. If it renders **Mermaid** (or JSX, Excalidraw, etc.) and that's the cleanest fit for the diagram, use that.
 
-- **If several visualizers qualify, use the one that reaches the user where they're looking**, preferring one the project or harness instructions name for showing things.
-- **Load and follow the renderer's drawing guidance, if any** — format, theming, size limits. Guidance written for one page tool may still cover another HTML page, so check what it says it applies to. This skill decides *what* goes in the diagram; that guidance decides *how* it renders there.
-- **The grounding rules travel with the diagram.** Put `file:line` anchors and `ASSUMED` tags directly on the rendered nodes, not only in the chat reply. A polished diagram looks even more verified than text, so it needs the tags more.
-- **Uploading is publishing.** A visualizer that hosts the page or sends it to a service takes what you drew off the machine. Follow that tool's own rules on when it may be used and when it may publish. If they say nothing and the repo is private, ask first.
-- **Running as a subagent, hand the diagram back.** Your reply goes to the agent that spawned you, and a user-facing visualizer may replace what that agent is showing. Return the diagram source or a file path, unless that agent asked you to render it.
-
 **3. When no project preference or native visualizer applies** (a plain terminal like Claude Code CLI, a shell, a plain log): a terminal has no diagram renderer — a `mermaid` fence there prints raw source code, which is strictly worse than plain text. Draw *text diagrams that are already the picture* (box-drawing flows, sequences, trees). Reach for a `mermaid` fence only when the output lands somewhere that actually renders it (a `.md` file read on GitHub, a markdown viewer with Mermaid support). For a concept too rich for text with no native visualizer, write one focused HTML file and open it locally:
 
 ```
 Bash(open path/to/visualize-{description}.html)
 ```
+
+**Regardless of which path above you use:**
+
+- **If several visualizers qualify, use the one that reaches the user where they're looking**, preferring one the project or harness instructions name for showing things.
+- **Load and follow the renderer's drawing guidance, if any** — format, theming, size limits. Guidance written for one page tool may still cover another HTML page, so check what it says it applies to. This skill decides *what* goes in the diagram; that guidance decides *how* it renders there.
+- **The grounding rules travel with the diagram.** Put `file:line` anchors and `ASSUMED` tags directly on the rendered nodes, not only in the chat reply. A polished diagram looks even more verified than text, so it needs the tags more.
+- **Uploading is publishing.** A visualizer that hosts the page or sends it to a service takes what you drew off the machine. Follow that tool's own rules on when it may be used and when it may publish. If they say nothing and the repo is private, ask first.
+- **Running as a subagent, hand the diagram back.** Your reply goes to the agent that spawned you, and a user-facing visualizer or `open` command may disrupt what that agent is showing. Return the diagram source or a file path, unless that agent asked you to render or open it.
 
 ### Diagram types
 
@@ -96,4 +98,4 @@ Use one, sometimes two, rarely more. Render it in the native visualizer using th
 
 Place each diagram next to the short text it supports. Keep only the nodes, calls, states, and boundaries needed to answer the question actually being asked — an exhaustive diagram is a refusal to decide what matters. Prune every node that doesn't earn its place, then say what you left out.
 
-Close with the anchors: the `file:line` list behind the drawing, and any `ASSUMED` node with the one check that would settle it. If the diagram went to a native visualizer, the reply still says where it landed (a link, a path, or the panel it's on), along with the short summary and the anchors, so a reader who never opens it still gets the answer.
+Close with the anchors: the `file:line` list behind the drawing, and any `ASSUMED` node with the one check that would settle it. If the diagram went to a visualizer or a local file, the reply still says where it landed (a link, a path, or the panel it's on), along with the short summary and the anchors, so a reader who never opens it still gets the answer.
